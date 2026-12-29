@@ -485,3 +485,194 @@ footer {
     text-align: center;
   }
 }
+
+/* ---- STOP THE SLEIGH! + label printer ---- */
+
+.subbook-title {
+  margin: 18px 0 6px;
+  color: #7a0000;
+  font-size: 1.1rem;
+}
+
+.sleigh-overlay,
+.printer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.sleigh-overlay.hidden,
+.printer-overlay.hidden {
+  display: none;
+}
+
+.sleigh-overlay {
+  background: repeating-linear-gradient(45deg, #7a0000 0 34px, #c40000 34px 68px);
+  animation: siren 0.55s steps(2, start) infinite;
+}
+
+@keyframes siren {
+  0% { filter: brightness(1); }
+  100% { filter: brightness(1.55); }
+}
+
+.sleigh-box {
+  width: min(720px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  background: #fff8dc;
+  border: 6px solid #ffd700;
+  box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.55);
+  padding: 0 22px 20px;
+  text-align: center;
+}
+
+.siren-bar {
+  margin: 0 -22px 14px;
+  padding: 8px;
+  background: repeating-linear-gradient(90deg, #111 0 24px, #ffd700 24px 48px);
+  color: #fff;
+  font-weight: bold;
+  text-shadow: 2px 2px 0 #000;
+  letter-spacing: 2px;
+}
+
+.sleigh-heading {
+  margin: 4px 0 10px;
+  font-size: clamp(2rem, 6vw, 3.4rem);
+  color: #c40000;
+  text-shadow: 4px 4px 0 #111, 0 0 18px rgba(255, 23, 68, 0.7);
+  animation: blink 0.8s steps(2, start) infinite;
+}
+
+.sleigh-copy {
+  font-size: 1.1rem;
+  font-weight: bold;
+  color: #0b4d1f;
+}
+
+.sleigh-candidate {
+  margin: 14px auto;
+  max-width: 560px;
+  text-align: left;
+  background: #fff;
+  border: 4px dashed #c40000;
+  padding: 12px 16px;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.3);
+}
+
+.candidate-label {
+  font-size: 0.8rem;
+  font-weight: bold;
+  letter-spacing: 1px;
+  color: #7a0000;
+}
+
+.sleigh-candidate p {
+  margin: 6px 0;
+  font-size: 1.15rem;
+  font-weight: bold;
+}
+
+.sleigh-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.printer-overlay {
+  z-index: 70;
+  background: #1b1b1b;
+}
+
+.printer-box {
+  width: min(640px, 100%);
+  background: #c0c0c0;
+  border: 5px outset #fff;
+  padding: 14px;
+  text-align: center;
+  font-family: "Courier New", monospace;
+}
+
+.printer-head {
+  background: #222;
+  color: #0f0;
+  padding: 8px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  margin-bottom: 12px;
+}
+
+.label-paper {
+  background: #fffef8;
+  color: #111;
+  border: 3px dashed #333;
+  padding: 16px 18px;
+  text-align: left;
+  font-family: "Courier New", monospace;
+  box-shadow: inset 0 0 0 4px #fff, 0 6px 0 rgba(0, 0, 0, 0.35);
+  animation: feed 0.8s ease-out;
+}
+
+@keyframes feed {
+  from { transform: translateY(-28px); opacity: 0.2; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.label-paper h2 {
+  margin: 0 0 12px;
+  font-size: 1.3rem;
+  letter-spacing: 2px;
+  text-align: center;
+  border-bottom: 2px dashed #333;
+  padding-bottom: 8px;
+}
+
+.label-row {
+  margin: 8px 0;
+  font-size: 1rem;
+}
+
+.label-key {
+  font-weight: bold;
+  color: #7a0000;
+}
+
+.label-cross s {
+  color: #c40000;
+}
+
+.label-cross strong {
+  font-size: 1.25rem;
+  background: #ffd700;
+  padding: 1px 8px;
+  border: 2px solid #111;
+}
+
+.printer-box .win-btn {
+  margin-top: 16px;
+}
+
+.sleigh-actions .win-btn,
+.printer-box .win-btn {
+  background: #c0c0c0;
+  color: #111;
+  border: 3px outset #ffffff;
+  outline: 2px solid #333;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45);
+  padding: 10px 14px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.sleigh-actions .win-btn:active,
+.printer-box .win-btn:active {
+  border-style: inset;
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.45);
+}

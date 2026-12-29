@@ -92,7 +92,14 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(200, {"ok": True, "index": self.memory.gateway.index})
                 return
             if path == "/api/list":
-                self._send_json(200, {"ok": True, "entries": self.memory.list_entries()})
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "entries": self.memory.list_entries(),
+                        "reroutes": self.memory.list_reroutes(),
+                    },
+                )
                 return
             self._send_json(404, {"ok": False, "error": "not found"})
         except Exception as exc:  # pragma: no cover - defensive
@@ -142,12 +149,46 @@ class Handler(BaseHTTPRequestHandler):
                         {"ok": False, "error": "new_id, old_id and action are required"},
                     )
                     return
+                old_text = payload.get("old_text")
+                if old_text is not None and not isinstance(old_text, str):
+                    self._send_json(400, {"ok": False, "error": "old_text must be a string"})
+                    return
                 try:
-                    result = self.memory.resolve(new_id, old_id, action)
+                    result = self.memory.resolve(new_id, old_id, action, old_text=old_text)
                 except ValueError as exc:
                     self._send_json(400, {"ok": False, "error": str(exc)})
                     return
-                self._log("resolve", ok=result.get("ok"), action=result.get("action"))
+                self._log(
+                    "resolve",
+                    ok=result.get("ok"),
+                    action=result.get("action"),
+                    candidates=len(result.get("reroute_candidates", [])),
+                )
+                self._send_json(200, result)
+                return
+            if path == "/api/reroute":
+                old_id = payload.get("old_id")
+                old_text = payload.get("old_text")
+                to_id = payload.get("to_id")
+                to_text = payload.get("to_text")
+                to_person = payload.get("to_person")
+                if not all(
+                    isinstance(value, str)
+                    for value in (old_id, old_text, to_id, to_text)
+                ) or (to_person is not None and not isinstance(to_person, str)):
+                    self._send_json(
+                        400,
+                        {"ok": False, "error": "old_id, old_text, to_id and to_text are required"},
+                    )
+                    return
+                try:
+                    result = self.memory.reroute(
+                        old_id, old_text, to_id, to_text, to_person=to_person
+                    )
+                except ValueError as exc:
+                    self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                self._log("reroute", ok=result.get("ok"))
                 self._send_json(200, result)
                 return
             self._send_json(404, {"ok": False, "error": "not found"})

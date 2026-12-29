@@ -89,6 +89,23 @@ def _words(text: str) -> set[str]:
     return set(_WORD_RE.findall(text.lower()))
 
 
+_GIFT_STOPWORDS = {
+    "wants", "want", "wanted", "wishes", "wish", "wished", "would", "like",
+    "asked", "asks", "asking", "for", "christmas", "the", "and", "a", "an",
+    "to", "of", "in", "on", "please", "santa", "gift", "present", "gets",
+    "get", "getting", "is", "are", "was", "were", "dear", "my", "me", "i",
+    "he", "she", "they", "you", "it", "this", "that", "with", "or", "at",
+    "from", "about", "very", "so", "just", "old", "new", "also", "but",
+    "not", "no", "do", "does", "did", "has", "have", "had", "will", "could",
+    "should", "can", "birthday", "really", "some", "any", "his", "her",
+    "their", "our", "your",
+}
+
+
+def _gift_tokens(text: str) -> set[str]:
+    return {word for word in _words(text) if len(word) >= 3 and word not in _GIFT_STOPWORDS}
+
+
 class PineconeGateway:
     """Minimal Pinecone Documents API client through the Sprites gateway."""
 
@@ -213,21 +230,26 @@ class StateStore:
         try:
             raw = self.path.read_text(encoding="utf-8")
         except FileNotFoundError:
-            return {"records": [], "superseded": []}
+            return {"records": [], "superseded": [], "reroutes": []}
         try:
             data = json.loads(raw)
         except json.JSONDecodeError as exc:
             raise StateStoreError(f"cannot parse {self.path}") from exc
         if isinstance(data, list):
-            records, superseded = data, []
+            records, superseded, reroutes = data, [], []
         elif isinstance(data, dict):
             records = data.get("records", [])
             superseded = data.get("superseded", [])
+            reroutes = data.get("reroutes", [])
         else:
             raise StateStoreError(f"unexpected state shape in {self.path}")
-        if not isinstance(records, list) or not isinstance(superseded, list):
+        if not (
+            isinstance(records, list)
+            and isinstance(superseded, list)
+            and isinstance(reroutes, list)
+        ):
             raise StateStoreError(f"unexpected state shape in {self.path}")
-        return {"records": records, "superseded": superseded}
+        return {"records": records, "superseded": superseded, "reroutes": reroutes}
 
     def _write_state(self, state: dict[str, Any]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -258,6 +280,12 @@ class StateStore:
             self._write_state(state)
             return list(state["superseded"])
 
+    def add_reroute(self, record: dict[str, Any]) -> None:
+        with self._lock:
+            state = self._read_state()
+            state["reroutes"].append(record)
+            self._write_state(state)
+
 
 class MistleMemory:
     """Santa agent: classify, remember in Pinecone, recall on demand."""
@@ -271,7 +299,7 @@ class MistleMemory:
         try:
             return self.store.load_state()
         except StateStoreError:
-            return {"records": [], "superseded": []}
+            return {"records": [], "superseded": [], "reroutes": []}
 
     def _superseded_ids(self) -> set[str]:
         return {str(item) for item in self._recent_state().get("superseded", [])}
@@ -281,7 +309,7 @@ class MistleMemory:
 
         try:
             matches = self.gateway.search_documents(
-                text, top_k=3, filter_={"person": person}
+                text, top_k=10, filter_={"person": person}
             )
         except GatewayError:
             matches = []
@@ -336,6 +364,54 @@ class MistleMemory:
                 scored.append((overlap, str(record.get("created_at", "")), record))
         scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
         return [item[2] for item in scored[:5]]
+
+    def _find_reroute_candidates(
+        self, old_text: str, from_person: str, exclude_ids: set[str]
+    ) -> list[dict[str, Any]]:
+        if not old_text:
+            return []
+        try:
+            matches = self.gateway.search_documents(old_text, top_k=10)
+        except GatewayError:
+            return []
+
+        state = self._recent_state()
+        superseded = {str(item) for item in state.get("superseded", [])}
+        rerouted_to = {str(item.get("to_id")) for item in state.get("reroutes", [])}
+        from_tokens = _gift_tokens(old_text) - {from_person.lower()}
+
+        candidates: list[tuple[int, float, dict[str, Any]]] = []
+        for match in matches:
+            mid = str(match.get("_id") or "")
+            if (
+                not mid
+                or mid in exclude_ids
+                or mid in superseded
+                or mid in rerouted_to
+                or match.get("kind") != "wish"
+                or not match.get("text")
+            ):
+                continue
+            person = str(match.get("person", ""))
+            if not person or person.lower() == from_person.lower():
+                continue
+            cand_tokens = _gift_tokens(str(match.get("text", ""))) - {person.lower()}
+            overlap = len(from_tokens & cand_tokens)
+            if overlap == 0:
+                continue
+            score = match.get("_score")
+            score_value = float(score) if isinstance(score, (int, float)) else 0.0
+            candidate = {
+                "_id": mid,
+                "person": person,
+                "text": match.get("text", ""),
+                "created_at": match.get("created_at", ""),
+                "_score": score,
+            }
+            candidates.append((overlap, score_value, candidate))
+
+        candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        return [item[2] for item in candidates[:3]]
 
     def tell(self, text: str) -> dict[str, Any]:
         text = " ".join(text.split())
@@ -407,7 +483,13 @@ class MistleMemory:
             "conflict": conflict,
         }
 
-    def resolve(self, new_id: str, old_id: str, action: str) -> dict[str, Any]:
+    def resolve(
+        self,
+        new_id: str,
+        old_id: str,
+        action: str,
+        old_text: str | None = None,
+    ) -> dict[str, Any]:
         new_id = str(new_id).strip()
         old_id = str(old_id).strip()
         action = str(action).strip().lower()
@@ -417,6 +499,15 @@ class MistleMemory:
             raise ValueError("action must be replace or both")
 
         if action == "replace":
+            resolved_old_text = (old_text or "").strip()
+            from_person = extract_person(resolved_old_text) if resolved_old_text else "someone"
+            if not resolved_old_text:
+                for record in reversed(self._recent_state().get("records", [])):
+                    if str(record.get("_id")) == old_id:
+                        resolved_old_text = str(record.get("text", ""))
+                        if resolved_old_text:
+                            from_person = str(record.get("person") or extract_person(resolved_old_text))
+                        break
             try:
                 self.store.mark_superseded(old_id)
             except (OSError, StateStoreError):
@@ -426,11 +517,16 @@ class MistleMemory:
                     "action": action,
                     "reply": "The elves could not update the Sprite disk. Try again in a moment.",
                 }
+            candidates = self._find_reroute_candidates(
+                resolved_old_text, from_person, {new_id, old_id}
+            )
             return {
                 "ok": True,
                 "degraded": False,
                 "action": action,
                 "superseded_id": old_id,
+                "superseded_text": resolved_old_text,
+                "reroute_candidates": candidates,
                 "reply": (
                     "Done! The old wish is crossed out, and only the new one remains "
                     "in the Big Red Book. Ho ho ho!"
@@ -441,8 +537,58 @@ class MistleMemory:
             "ok": True,
             "degraded": False,
             "action": action,
+            "reroute_candidates": [],
             "reply": "Very well! Both wishes stay in the Big Red Book. Extra cookies for the reindeer!",
         }
+
+    def reroute(
+        self,
+        old_id: str,
+        old_text: str,
+        to_id: str,
+        to_text: str,
+        to_person: str | None = None,
+    ) -> dict[str, Any]:
+        old_id = str(old_id).strip()
+        old_text = str(old_text).strip()
+        to_id = str(to_id).strip()
+        to_text = str(to_text).strip()
+        if not old_id or not old_text or not to_id or not to_text:
+            raise ValueError("old_id, old_text, to_id and to_text are required")
+        if old_id == to_id:
+            raise ValueError("cannot reroute a wish to itself")
+
+        from_person = extract_person(old_text)
+        recipient = (to_person or extract_person(to_text)).strip() or "someone"
+        record = {
+            "old_id": old_id,
+            "old_text": old_text,
+            "from_person": from_person,
+            "to_id": to_id,
+            "to_text": to_text,
+            "to_person": recipient,
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+        try:
+            self.store.add_reroute(record)
+        except (OSError, StateStoreError):
+            return {
+                "ok": False,
+                "degraded": True,
+                "reply": "The elves could not reach the Sprite disk to print the label. Try again in a moment.",
+            }
+        return {
+            "ok": True,
+            "degraded": False,
+            "reroute": record,
+            "reply": (
+                f"RE-ROUTED! {old_text.rstrip('.')} is now on its way to {recipient}. "
+                "The new label is printed and saved in the Big Red Book. Ho ho ho!"
+            ),
+        }
+
+    def list_reroutes(self) -> list[dict[str, Any]]:
+        return list(reversed(self._recent_state().get("reroutes", [])[-10:]))
 
     def ask(self, question: str) -> dict[str, Any]:
         question = " ".join(question.split())

@@ -80,6 +80,8 @@
       <p class="hint">Recent entries, saved on this Sprite's disk and in Pinecone.</p>
       <p id="book-note" class="hint" aria-live="polite"></p>
       <ul id="book-list" class="book-list"></ul>
+      <h3 class="subbook-title">Recent Sleigh Re-routes</h3>
+      <ul id="reroute-list" class="book-list"></ul>
     </section>
 
     <footer>
@@ -129,6 +131,41 @@
         </div>
         <p id="conflict-result" class="reply" aria-live="polite"></p>
       </div>
+    </div>
+  </div>
+
+  <div id="sleigh-alert" class="sleigh-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="sleigh-heading">
+    <div class="sleigh-box">
+      <div class="siren-bar">*** EMERGENCY *** EMERGENCY *** EMERGENCY ***</div>
+      <h2 id="sleigh-heading" class="sleigh-heading">STOP THE SLEIGH!</h2>
+      <p class="sleigh-copy" id="sleigh-copy"></p>
+      <div class="sleigh-candidate">
+        <div class="candidate-label">STILL ON THE LIST:</div>
+        <p id="sleigh-candidate-text"></p>
+        <small id="sleigh-candidate-meta"></small>
+      </div>
+      <div class="sleigh-actions">
+        <button id="sleigh-reroute" class="btn win-btn" type="button">RE-ROUTE GIFT</button>
+        <button id="sleigh-skip" class="btn win-btn" type="button">KEEP IT IN THE SLEIGH</button>
+      </div>
+      <p id="sleigh-result" class="reply" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <div id="label-printer" class="printer-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="label-heading">
+    <div class="printer-box">
+      <div class="printer-head">NORTH POLE EXPRESS — DOT MATRIX PRINTER</div>
+      <div class="label-paper" id="label-paper">
+        <h2 id="label-heading">GIFT RE-ROUTE LABEL</h2>
+        <p class="label-row"><span class="label-key">ITEM:</span> <span id="label-item"></span></p>
+        <p class="label-row label-cross"><span class="label-key">OLD RECIPIENT:</span>
+          <s id="label-from"></s>  ---&gt;  <strong id="label-to"></strong></p>
+        <p class="label-row"><span class="label-key">REASON:</span> <span id="label-reason"></span></p>
+        <p class="label-row"><span class="label-key">STATUS:</span> <span id="label-status"></span></p>
+      </div>
+      <button id="label-close" class="btn win-btn" type="button">FILE THE LABEL</button>
     </div>
   </div>
 </body>

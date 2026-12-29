@@ -10,6 +10,7 @@
   const askEvidence = document.getElementById("ask-evidence");
   const bookList = document.getElementById("book-list");
   const bookNote = document.getElementById("book-note");
+  const rerouteList = document.getElementById("reroute-list");
 
   const modal = document.getElementById("conflict-modal");
   const conflictOld = document.getElementById("conflict-old");
@@ -21,7 +22,25 @@
   const bothButton = document.getElementById("conflict-both");
   const closeButton = document.getElementById("conflict-close");
 
+  const sleighAlert = document.getElementById("sleigh-alert");
+  const sleighCopy = document.getElementById("sleigh-copy");
+  const sleighCandidateText = document.getElementById("sleigh-candidate-text");
+  const sleighCandidateMeta = document.getElementById("sleigh-candidate-meta");
+  const sleighResult = document.getElementById("sleigh-result");
+  const rerouteButton = document.getElementById("sleigh-reroute");
+  const skipButton = document.getElementById("sleigh-skip");
+
+  const printerOverlay = document.getElementById("label-printer");
+  const labelPaper = document.getElementById("label-paper");
+  const labelItem = document.getElementById("label-item");
+  const labelFrom = document.getElementById("label-from");
+  const labelTo = document.getElementById("label-to");
+  const labelReason = document.getElementById("label-reason");
+  const labelStatus = document.getElementById("label-status");
+  const labelClose = document.getElementById("label-close");
+
   let pendingConflict = null;
+  let pendingReroute = null;
 
   async function api(path, body) {
     const options = body === undefined
@@ -76,10 +95,38 @@
     }
   }
 
+  function renderReroutes(reroutes) {
+    rerouteList.textContent = "";
+    if (!reroutes.length) {
+      const li = document.createElement("li");
+      li.textContent = "No re-routed gifts yet.";
+      rerouteList.appendChild(li);
+      return;
+    }
+    for (const item of reroutes) {
+      const li = document.createElement("li");
+      const route = document.createElement("strong");
+      route.textContent = `${item.from_person || "?"} -> ${item.to_person || "?"}: `;
+      li.appendChild(route);
+
+      const text = document.createElement("span");
+      text.textContent = item.old_text || "";
+      li.appendChild(text);
+
+      const meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = `${item.created_at || ""} · now on its way to ${item.to_person || "someone"}`;
+      li.appendChild(meta);
+
+      rerouteList.appendChild(li);
+    }
+  }
+
   async function refreshBook() {
     try {
       const data = await api("/api/list");
       renderBook(data.entries || []);
+      renderReroutes(data.reroutes || []);
       bookNote.textContent = "";
     } catch (error) {
       bookNote.textContent = "Could not reach the North Pole — showing the last known list.";
@@ -130,7 +177,14 @@
   }
 
   function openConflict(conflict, record) {
-    pendingConflict = { newId: record._id, oldId: conflict._id };
+    pendingConflict = {
+      newId: record._id,
+      oldId: conflict._id,
+      oldText: conflict.text || "",
+      newText: record.text || "",
+      newPerson: record.person || "Someone",
+      source: conflict.source || "pinecone",
+    };
     conflictOld.textContent = conflict.text || "";
     const sourceLabel = conflict.source === "pinecone"
       ? "Pinecone retrieval"
@@ -144,22 +198,70 @@
     modal.classList.remove("hidden");
   }
 
+  function closeSleighAlert() {
+    sleighAlert.classList.add("hidden");
+    pendingReroute = null;
+  }
+
+  function openSleighAlert(candidate, conflict) {
+    pendingReroute = {
+      oldId: conflict.oldId,
+      oldText: conflict.oldText,
+      toId: candidate._id,
+      toText: candidate.text,
+      toPerson: candidate.person || "someone",
+    };
+    sleighCopy.textContent =
+      `${conflict.newPerson || "Someone"} changed their mind — but "${conflict.oldText}" ` +
+      "is already wrapped and loaded on the sleigh! Santa searched the Big Red Book for " +
+      "another child who still wants it.";
+    sleighCandidateText.textContent = candidate.text || "";
+    sleighCandidateMeta.textContent =
+      `${candidate.created_at || "unknown date"} · source: Pinecone retrieval`;
+    sleighResult.textContent = "";
+    rerouteButton.disabled = false;
+    skipButton.disabled = false;
+    sleighAlert.classList.remove("hidden");
+  }
+
+  function showPrinter(reroute) {
+    labelItem.textContent = reroute.old_text || "";
+    labelFrom.textContent = reroute.from_person || "";
+    labelTo.textContent = reroute.to_person || "";
+    labelReason.textContent = "Changed their mind";
+    labelStatus.textContent = "Saved to the Big Red Book";
+    labelPaper.style.animation = "none";
+    void labelPaper.offsetWidth;
+    labelPaper.style.animation = "";
+    printerOverlay.classList.remove("hidden");
+  }
+
+  function closePrinter() {
+    printerOverlay.classList.add("hidden");
+  }
+
   async function resolveConflict(action) {
     if (!pendingConflict) {
       return;
     }
+    const conflict = { ...pendingConflict };
     replaceButton.disabled = true;
     bothButton.disabled = true;
     try {
       const data = await api("/api/resolve", {
-        new_id: pendingConflict.newId,
-        old_id: pendingConflict.oldId,
+        new_id: conflict.newId,
+        old_id: conflict.oldId,
         action,
+        old_text: action === "replace" ? conflict.oldText : undefined,
       });
       showReply(tellReply, data.reply || "(no reply)", !data.ok);
       if (data.ok) {
         closeConflict();
         await refreshBook();
+        const candidates = data.reroute_candidates || [];
+        if (action === "replace" && candidates.length) {
+          openSleighAlert(candidates[0], conflict);
+        }
       } else {
         conflictResult.textContent = data.reply || "The elves could not do that.";
         replaceButton.disabled = false;
@@ -172,6 +274,43 @@
     }
   }
 
+  async function rerouteGift() {
+    if (!pendingReroute) {
+      return;
+    }
+    const pending = { ...pendingReroute };
+    rerouteButton.disabled = true;
+    skipButton.disabled = true;
+    try {
+      const data = await api("/api/reroute", {
+        old_id: pending.oldId,
+        old_text: pending.oldText,
+        to_id: pending.toId,
+        to_text: pending.toText,
+        to_person: pending.toPerson,
+      });
+      if (data.ok) {
+        showReply(tellReply, data.reply || "(no reply)", false);
+        closeSleighAlert();
+        showPrinter(data.reroute || pending);
+        await refreshBook();
+      } else {
+        sleighResult.textContent = data.reply || "The elves could not re-route that gift.";
+        rerouteButton.disabled = false;
+        skipButton.disabled = false;
+      }
+    } catch (error) {
+      sleighResult.textContent = `ERROR: ${error.message}`;
+      rerouteButton.disabled = false;
+      skipButton.disabled = false;
+    }
+  }
+
+  function skipReroute() {
+    closeSleighAlert();
+    showReply(tellReply, "The sleigh keeps the gift for now. Maybe someone else will ask for it later!", false);
+  }
+
   document.querySelectorAll(".sample").forEach((button) => {
     button.addEventListener("click", () => {
       tellText.value = button.dataset.text || "";
@@ -182,13 +321,21 @@
   replaceButton.addEventListener("click", () => resolveConflict("replace"));
   bothButton.addEventListener("click", () => resolveConflict("both"));
   closeButton.addEventListener("click", closeConflict);
+  rerouteButton.addEventListener("click", rerouteGift);
+  skipButton.addEventListener("click", skipReroute);
+  labelClose.addEventListener("click", closePrinter);
   modal.addEventListener("click", (event) => {
     if (event.target === modal) {
       closeConflict();
     }
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !modal.classList.contains("hidden")) {
+    if (event.key !== "Escape") {
+      return;
+    }
+    if (!printerOverlay.classList.contains("hidden")) {
+      closePrinter();
+    } else if (!modal.classList.contains("hidden")) {
       closeConflict();
     }
   });

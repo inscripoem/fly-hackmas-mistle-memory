@@ -219,6 +219,81 @@ class MistleMemoryTests(unittest.TestCase):
         self.assertIn(first["record"]["text"], texts)
         self.assertIn(second["record"]["text"], texts)
 
+    def test_resolve_replace_finds_reroute_candidate(self):
+        gateway = FakeGateway(
+            search_results=[
+                {
+                    "_id": "leo",
+                    "text": "Leo wants a treehouse for Christmas.",
+                    "person": "Leo",
+                    "kind": "wish",
+                    "created_at": "2026-12-24T12:00:00+00:00",
+                    "_score": 2.5,
+                },
+                {
+                    "_id": "milo",
+                    "text": "Milo wants a robot dog for Christmas.",
+                    "person": "Milo",
+                    "kind": "wish",
+                    "created_at": "2026-12-24T12:00:00+00:00",
+                    "_score": 1.0,
+                },
+                {
+                    "_id": "nina-new",
+                    "text": "Nina wants a bicycle for Christmas.",
+                    "person": "Nina",
+                    "kind": "wish",
+                    "created_at": "2026-12-29T00:00:00+00:00",
+                    "_score": 1.5,
+                },
+            ]
+        )
+        agent = MistleMemory(gateway, self.store)
+        result = agent.resolve(
+            "nina-new",
+            "nina-old",
+            "replace",
+            old_text="Nina wants a treehouse for Christmas.",
+        )
+        self.assertTrue(result["ok"])
+        self.assertEqual(
+            [candidate["person"] for candidate in result["reroute_candidates"]],
+            ["Leo"],
+        )
+        self.assertEqual(
+            result["reroute_candidates"][0]["text"],
+            "Leo wants a treehouse for Christmas.",
+        )
+
+    def test_reroute_persists_across_instances(self):
+        agent = MistleMemory(FakeGateway(), self.store)
+        result = agent.reroute(
+            "nina-old",
+            "Nina wants a treehouse for Christmas.",
+            "leo",
+            "Leo wants a treehouse for Christmas.",
+            "Leo",
+        )
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["reroute"]["from_person"], "Nina")
+        self.assertEqual(result["reroute"]["to_person"], "Leo")
+        second = MistleMemory(
+            FakeGateway(), StateStore(Path(self.tmpdir.name) / "state.json")
+        )
+        reroutes = second.list_reroutes()
+        self.assertEqual(len(reroutes), 1)
+        self.assertEqual(reroutes[0]["to_person"], "Leo")
+
+    def test_reroute_rejects_same_wish(self):
+        agent = MistleMemory(FakeGateway(), self.store)
+        with self.assertRaises(ValueError):
+            agent.reroute(
+                "same",
+                "Nina wants a treehouse for Christmas.",
+                "same",
+                "Nina wants a treehouse for Christmas.",
+            )
+
     def test_resolve_rejects_invalid_action(self):
         agent = MistleMemory(FakeGateway(), self.store)
         with self.assertRaises(ValueError):
@@ -233,6 +308,7 @@ class MistleMemoryTests(unittest.TestCase):
         self.assertEqual(store.load_state(), {
             "records": [{"_id": "old", "text": "hi"}],
             "superseded": [],
+            "reroutes": [],
         })
 
     def test_ask_filters_by_named_person(self):
