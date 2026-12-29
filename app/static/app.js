@@ -93,7 +93,7 @@
     }
     const title = document.createElement("div");
     title.className = "evidence-title";
-    title.textContent = "🔎 Retrieved through the Pinecone connector:";
+    title.textContent = "Retrieved through the Pinecone connector:";
     askEvidence.appendChild(title);
 
     for (const match of matches) {

@@ -479,7 +479,8 @@ class MistleMemory:
         merged: list[dict[str, Any]] = []
         seen: set[str] = set()
         for item in tagged_matches + local:
-            key = str(item.get("_id") or item.get("text") or "")
+            text_key = str(item.get("text", "")).strip().lower()
+            key = text_key or str(item.get("_id") or "")
             if not key or key in seen:
                 continue
             seen.add(key)

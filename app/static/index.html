@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>🎄 Santa's Naughty-or-Nice Memory Machine 🎄</title>
+  <title>Mistle-Memory — Santa's Naughty-or-Nice Memory Machine</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
@@ -11,7 +11,7 @@
   <div class="snow" aria-hidden="true"></div>
 
   <div class="page">
-    <div class="construction">🚧 UNDER CONSTRUCTION 🚧</div>
+    <div class="construction">*** UNDER CONSTRUCTION ***</div>
 
     <div class="lights" aria-hidden="true">
       <span></span><span></span><span></span><span></span><span></span>
@@ -19,7 +19,7 @@
     </div>
 
     <marquee class="ticker" scrollamount="7">
-      🎅 WELCOME TO MISTLE-MEMORY!!! 🎄 THE ELVES HAVE GONE DIGITAL!!! 🎁 NO MEMORY IS FORGOTTEN!!! 🎄
+      * * * WELCOME TO MISTLE-MEMORY!!! * * * THE ELVES HAVE GONE DIGITAL!!! * * * NO MEMORY IS FORGOTTEN!!! * * *
     </marquee>
 
     <header>
@@ -37,7 +37,7 @@
           </g>
           <circle id="reindeer-nose" cx="19" cy="9" r="1.6" fill="#ff1744"/>
         </svg>
-        <h1 class="title">🎅 Santa's <span class="blink">Naughty-or-Nice</span> Memory Machine 🎄</h1>
+        <h1 class="title">Santa's <span class="blink">Naughty-or-Nice</span> Memory Machine</h1>
       </div>
       <p class="subtitle">* * * 100% CERTIFIED 1997 HOLIDAY TECHNOLOGY * * *</p>
       <p class="tagline">Santa naps. His sweater remembers.</p>
@@ -45,30 +45,30 @@
 
     <main class="grid">
       <section class="card">
-        <h2>📜 Tell Santa Something</h2>
+        <h2>Tell Santa Something</h2>
         <p class="hint">Confess, boast, or whisper a wish. The elves will remember it FOREVER.</p>
         <form id="tell-form">
           <label for="tell-text">Dear Santa,</label>
           <textarea id="tell-text" maxlength="500" rows="3"
-            placeholder="Zara wants a bicycle for Christmas."></textarea>
+            placeholder="Nina wants a bicycle for Christmas."></textarea>
           <div class="samples" aria-label="One-click examples">
-            <button type="button" class="sample" data-text="Zara wants a bicycle for Christmas.">🎁 Zara wants a bicycle</button>
-            <button type="button" class="sample" data-text="Milo wants a robot dog for Christmas.">🤖 Milo wants a robot dog</button>
-            <button type="button" class="sample" data-text="I ate the last cookie.">🍪 I ate the last cookie</button>
+            <button type="button" class="sample" data-text="Nina wants a bicycle for Christmas.">Nina wants a bicycle</button>
+            <button type="button" class="sample" data-text="Milo wants a robot dog for Christmas.">Milo wants a robot dog</button>
+            <button type="button" class="sample" data-text="I ate the last cookie.">I ate the last cookie</button>
           </div>
-          <button type="submit" class="btn">SEND TO THE NORTH POLE 📮</button>
+          <button type="submit" class="btn">SEND TO THE NORTH POLE</button>
         </form>
         <div id="tell-reply" class="reply" aria-live="polite"></div>
       </section>
 
       <section class="card">
-        <h2>🔮 Ask Santa</h2>
+        <h2>Ask Santa</h2>
         <p class="hint">Santa checks the Big Red Book (stored in the cloud, obviously).</p>
         <form id="ask-form">
           <label for="ask-text">Hey Santa,</label>
           <input id="ask-text" maxlength="500" type="text"
-            placeholder="What does Zara want?">
-          <button type="submit" class="btn">CONSULT THE CRYSTAL SNOW GLOBE 🔮</button>
+            placeholder="What does Nina want?">
+          <button type="submit" class="btn">CONSULT THE CRYSTAL SNOW GLOBE</button>
         </form>
         <div id="ask-reply" class="reply" aria-live="polite"></div>
         <div id="ask-evidence" class="evidence" aria-live="polite"></div>
@@ -76,7 +76,7 @@
     </main>
 
     <section class="card book">
-      <h2>📕 The Big Red Book</h2>
+      <h2>The Big Red Book</h2>
       <p class="hint">Recent entries, saved on this Sprite's disk and in Pinecone.</p>
       <p id="book-note" class="hint" aria-live="polite"></p>
       <ul id="book-list" class="book-list"></ul>
@@ -92,7 +92,7 @@
     aria-labelledby="conflict-heading">
     <div class="modal-box">
       <div class="modal-titlebar">
-        <span>⚠️ HO HO HOLD IT!</span>
+        <span>HO HO HOLD IT!</span>
         <button id="conflict-close" class="win-close" type="button" aria-label="Close">X</button>
       </div>
       <div class="modal-body">
