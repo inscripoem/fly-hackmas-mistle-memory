@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>🎄 Santa's Naughty-or-Nice Memory Machine 🎄</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="snow" aria-hidden="true"></div>
+
+  <div class="page">
+    <div class="construction">🚧 UNDER CONSTRUCTION 🚧</div>
+
+    <div class="lights" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+
+    <marquee class="ticker" scrollamount="7">
+      🎅 WELCOME TO MISTLE-MEMORY!!! 🎄 THE ELVES HAVE GONE DIGITAL!!! 🎁 NO MEMORY IS FORGOTTEN!!! 🎄
+    </marquee>
+
+    <header>
+      <h1 class="title">🎅 Santa's <span class="blink">Naughty-or-Nice</span> Memory Machine 🎄</h1>
+      <p class="subtitle">* * * 100% CERTIFIED 1997 HOLIDAY TECHNOLOGY * * *</p>
+    </header>
+
+    <main class="grid">
+      <section class="card">
+        <h2>📜 Tell Santa Something</h2>
+        <p class="hint">Confess, boast, or whisper a wish. The elves will remember it FOREVER.</p>
+        <form id="tell-form">
+          <label for="tell-text">Dear Santa,</label>
+          <textarea id="tell-text" maxlength="500" rows="3"
+            placeholder="Ellie wants a Lego set for Christmas."></textarea>
+          <button type="submit" class="btn">SEND TO THE NORTH POLE 📮</button>
+        </form>
+        <div id="tell-reply" class="reply" aria-live="polite"></div>
+      </section>
+
+      <section class="card">
+        <h2>🔮 Ask Santa</h2>
+        <p class="hint">Santa checks the Big Red Book (stored in the cloud, obviously).</p>
+        <form id="ask-form">
+          <label for="ask-text">Hey Santa,</label>
+          <input id="ask-text" maxlength="500" type="text"
+            placeholder="What does Ellie want?">
+          <button type="submit" class="btn">CONSULT THE CRYSTAL SNOW GLOBE 🔮</button>
+        </form>
+        <div id="ask-reply" class="reply" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <section class="card book">
+      <h2>📕 The Big Red Book</h2>
+      <p class="hint">Recent entries, saved on this Sprite's disk and in Pinecone.</p>
+      <p id="book-note" class="hint" aria-live="polite"></p>
+      <ul id="book-list" class="book-list"></ul>
+    </section>
+
+    <footer>
+      <p>You are visitor number <span class="counter">000001</span> to this page!</p>
+      <p>Best viewed in Netscape Navigator 4.0 at 800x600.</p>
+    </footer>
+  </div>
+</body>
+</html>
