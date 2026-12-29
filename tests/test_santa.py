@@ -103,6 +103,7 @@ class MistleMemoryTests(unittest.TestCase):
         result = agent.tell("Ellie wants a Lego set")
         self.assertIsNotNone(result["conflict"])
         self.assertEqual(result["conflict"]["text"], "Ellie wants a scooter")
+        self.assertEqual(result["conflict"]["source"], "pinecone")
         self.assertIn("update", result["reply"])
         self.assertEqual(gateway.search_calls[0]["filter"], {"person": "Ellie"})
 
@@ -130,6 +131,7 @@ class MistleMemoryTests(unittest.TestCase):
         result = agent.ask("What does Ellie want?")
         self.assertTrue(result["ok"])
         self.assertEqual(len(result["matches"]), 1)
+        self.assertEqual(result["matches"][0]["source"], "pinecone")
         self.assertIn("Lego", result["reply"])
 
     def test_ask_without_matches(self):
@@ -167,7 +169,71 @@ class MistleMemoryTests(unittest.TestCase):
         second = agent.tell("Nora wants a doll for Christmas.")
         self.assertIsNotNone(second["conflict"])
         self.assertEqual(second["conflict"]["text"], "Nora wants a bike for Christmas.")
+        self.assertEqual(second["conflict"]["source"], "sprite-disk")
         self.assertIn("update", second["reply"])
+
+    def test_resolve_replace_hides_old_wish_from_ask(self):
+        gateway = FakeGateway(search_results=[])
+        agent = MistleMemory(gateway, self.store)
+        first = agent.tell("Nora wants a bike for Christmas.")
+        second = agent.tell("Nora wants a doll for Christmas.")
+        self.assertIsNotNone(second["conflict"])
+
+        gateway.search_results = [
+            {
+                "_id": first["record"]["_id"],
+                "text": first["record"]["text"],
+                "person": "Nora",
+                "kind": "wish",
+                "created_at": first["record"]["created_at"],
+            },
+            {
+                "_id": second["record"]["_id"],
+                "text": second["record"]["text"],
+                "person": "Nora",
+                "kind": "wish",
+                "created_at": second["record"]["created_at"],
+            },
+        ]
+        resolved = agent.resolve(
+            second["record"]["_id"], first["record"]["_id"], "replace"
+        )
+        self.assertTrue(resolved["ok"])
+        self.assertEqual(resolved["superseded_id"], first["record"]["_id"])
+
+        result = agent.ask("What does Nora want?")
+        ids = [m["_id"] for m in result["matches"]]
+        self.assertEqual(ids, [second["record"]["_id"]])
+        self.assertNotIn("bike", result["reply"])
+
+    def test_resolve_both_keeps_both_wishes(self):
+        agent = MistleMemory(FakeGateway(search_results=[]), self.store)
+        first = agent.tell("Nora wants a bike for Christmas.")
+        second = agent.tell("Nora wants a doll for Christmas.")
+        resolved = agent.resolve(
+            second["record"]["_id"], first["record"]["_id"], "both"
+        )
+        self.assertTrue(resolved["ok"])
+        result = agent.ask("What does Nora want?")
+        texts = [m["text"] for m in result["matches"]]
+        self.assertIn(first["record"]["text"], texts)
+        self.assertIn(second["record"]["text"], texts)
+
+    def test_resolve_rejects_invalid_action(self):
+        agent = MistleMemory(FakeGateway(), self.store)
+        with self.assertRaises(ValueError):
+            agent.resolve("new", "old", "delete")
+        with self.assertRaises(ValueError):
+            agent.resolve("", "old", "replace")
+
+    def test_legacy_state_list_format_still_loads(self):
+        state_path = Path(self.tmpdir.name) / "state.json"
+        state_path.write_text('[{"_id": "old", "text": "hi"}]', encoding="utf-8")
+        store = StateStore(state_path)
+        self.assertEqual(store.load_state(), {
+            "records": [{"_id": "old", "text": "hi"}],
+            "superseded": [],
+        })
 
     def test_ask_filters_by_named_person(self):
         gateway = FakeGateway(
@@ -189,6 +255,7 @@ class MistleMemoryTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(len(result["matches"]), 1)
         self.assertEqual(result["matches"][0]["person"], "Milo")
+        self.assertEqual(result["matches"][0]["source"], "sprite-disk")
 
     def test_corrupt_state_file_is_not_overwritten(self):
         state_path = Path(self.tmpdir.name) / "state.json"

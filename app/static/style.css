@@ -256,3 +256,232 @@ footer {
   .page { padding: 0 12px 18px; }
   .construction { margin: 0 -12px 12px; }
 }
+
+/* ---- sweater upgrade ---- */
+
+.page {
+  border: 12px solid transparent;
+  border-image: repeating-linear-gradient(
+    45deg,
+    #c40000 0 14px,
+    #fff8dc 14px 28px,
+    #0b7a2f 28px 42px
+  ) 30;
+  box-shadow: 0 0 0 4px #7a0000, 0 0 40px rgba(0, 0, 0, 0.6);
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.reindeer,
+.modal-reindeer {
+  image-rendering: pixelated;
+  filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, 0.35));
+}
+
+#reindeer-nose,
+.reindeer-nose-blink {
+  animation: nose 0.7s steps(2, start) infinite;
+}
+
+@keyframes nose {
+  0%, 49% { fill: #ff1744; filter: drop-shadow(0 0 4px #ff1744); }
+  50%, 100% { fill: #7a0000; filter: none; }
+}
+
+.title {
+  letter-spacing: 1px;
+}
+
+.tagline {
+  margin: 6px 0 0;
+  font-size: 1.05rem;
+  font-weight: bold;
+  color: #7a0000;
+  text-shadow: 1px 1px 0 #ffd700;
+}
+
+.samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.sample {
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  padding: 4px 8px;
+  background: #fff3b0;
+  border: 2px outset #c40000;
+}
+
+.sample:active {
+  border-style: inset;
+}
+
+.evidence {
+  margin-top: 12px;
+}
+
+.evidence-title {
+  font-weight: bold;
+  color: #7a0000;
+  margin-bottom: 6px;
+}
+
+.evidence-item {
+  background: #fffef0;
+  border: 2px dotted #0b7a2f;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  font-size: 0.9rem;
+}
+
+.evidence-item .meta {
+  font-size: 0.75rem;
+}
+
+/* ---- Windows 95 conflict dialog ---- */
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.modal.hidden {
+  display: none;
+}
+
+.modal-box {
+  width: min(680px, 100%);
+  background: #c0c0c0;
+  border: 4px outset #ffffff;
+  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.5);
+  font-family: "MS Sans Serif", "Tahoma", "Comic Sans MS", sans-serif;
+}
+
+.modal-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(90deg, #000080, #1084d0);
+  color: #fff;
+  font-weight: bold;
+  padding: 6px 8px;
+  letter-spacing: 1px;
+}
+
+.win-close {
+  font: inherit;
+  font-weight: bold;
+  background: #c0c0c0;
+  border: 2px outset #fff;
+  cursor: pointer;
+  min-width: 26px;
+}
+
+.win-close:active {
+  border-style: inset;
+}
+
+.modal-body {
+  padding: 16px;
+  text-align: center;
+}
+
+.modal-body h3 {
+  margin: 6px 0 12px;
+  color: #7a0000;
+}
+
+.versus {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.wish-box {
+  border: 3px inset #888;
+  background: #fff;
+  padding: 10px;
+  text-align: left;
+  min-height: 88px;
+}
+
+.wish-box h4 {
+  margin: 0 0 6px;
+  font-size: 0.8rem;
+  letter-spacing: 1px;
+  color: #7a0000;
+}
+
+.wish-box p {
+  margin: 0 0 6px;
+  font-weight: bold;
+}
+
+.wish-box small {
+  color: #555;
+}
+
+.old-wish {
+  border-color: #a00000;
+}
+
+.new-wish {
+  border-color: #0b7a2f;
+}
+
+.vs {
+  font-weight: bold;
+  font-size: 1.3rem;
+  color: #c40000;
+  text-shadow: 1px 1px 0 #ffd700;
+}
+
+.conflict-question {
+  font-weight: bold;
+  color: #000080;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.win-btn {
+  width: auto;
+  min-width: 170px;
+  margin-top: 4px;
+  background: #c0c0c0;
+  color: #000;
+  text-shadow: none;
+  border: 3px outset #fff;
+  letter-spacing: 0;
+}
+
+@media (max-width: 600px) {
+  .versus {
+    grid-template-columns: 1fr;
+  }
+  .vs {
+    text-align: center;
+  }
+}

@@ -23,8 +23,24 @@
     </marquee>
 
     <header>
-      <h1 class="title">🎅 Santa's <span class="blink">Naughty-or-Nice</span> Memory Machine 🎄</h1>
+      <div class="title-row">
+        <svg class="reindeer" viewBox="0 0 24 20" width="72" height="60" role="img" aria-label="Pixel reindeer">
+          <g fill="#8b4513">
+            <rect x="2" y="8" width="12" height="6"/>
+            <rect x="14" y="6" width="5" height="5"/>
+            <rect x="17" y="3" width="2" height="3"/>
+            <rect x="20" y="1" width="2" height="4"/>
+            <rect x="13" y="2" width="2" height="2"/>
+            <rect x="4" y="14" width="2" height="4"/>
+            <rect x="10" y="14" width="2" height="4"/>
+            <rect x="16" y="11" width="2" height="4"/>
+          </g>
+          <circle id="reindeer-nose" cx="19" cy="9" r="1.6" fill="#ff1744"/>
+        </svg>
+        <h1 class="title">🎅 Santa's <span class="blink">Naughty-or-Nice</span> Memory Machine 🎄</h1>
+      </div>
       <p class="subtitle">* * * 100% CERTIFIED 1997 HOLIDAY TECHNOLOGY * * *</p>
+      <p class="tagline">Santa naps. His sweater remembers.</p>
     </header>
 
     <main class="grid">
@@ -35,6 +51,11 @@
           <label for="tell-text">Dear Santa,</label>
           <textarea id="tell-text" maxlength="500" rows="3"
             placeholder="Ellie wants a Lego set for Christmas."></textarea>
+          <div class="samples" aria-label="One-click examples">
+            <button type="button" class="sample" data-text="Ellie wants a bicycle for Christmas.">🎁 Ellie wants a bicycle</button>
+            <button type="button" class="sample" data-text="Milo wants a robot dog for Christmas.">🤖 Milo wants a robot dog</button>
+            <button type="button" class="sample" data-text="I ate the last cookie.">🍪 I ate the last cookie</button>
+          </div>
           <button type="submit" class="btn">SEND TO THE NORTH POLE 📮</button>
         </form>
         <div id="tell-reply" class="reply" aria-live="polite"></div>
@@ -50,6 +71,7 @@
           <button type="submit" class="btn">CONSULT THE CRYSTAL SNOW GLOBE 🔮</button>
         </form>
         <div id="ask-reply" class="reply" aria-live="polite"></div>
+        <div id="ask-evidence" class="evidence" aria-live="polite"></div>
       </section>
     </main>
 
@@ -64,6 +86,50 @@
       <p>You are visitor number <span class="counter">000001</span> to this page!</p>
       <p>Best viewed in Netscape Navigator 4.0 at 800x600.</p>
     </footer>
+  </div>
+
+  <div id="conflict-modal" class="modal hidden" role="dialog" aria-modal="true"
+    aria-labelledby="conflict-heading">
+    <div class="modal-box">
+      <div class="modal-titlebar">
+        <span>⚠️ HO HO HOLD IT!</span>
+        <button id="conflict-close" class="win-close" type="button" aria-label="Close">X</button>
+      </div>
+      <div class="modal-body">
+        <svg class="modal-reindeer" viewBox="0 0 24 20" width="82" height="68" role="img" aria-label="Pixel reindeer">
+          <g fill="#8b4513">
+            <rect x="2" y="8" width="12" height="6"/>
+            <rect x="14" y="6" width="5" height="5"/>
+            <rect x="17" y="3" width="2" height="3"/>
+            <rect x="20" y="1" width="2" height="4"/>
+            <rect x="13" y="2" width="2" height="2"/>
+            <rect x="4" y="14" width="2" height="4"/>
+            <rect x="10" y="14" width="2" height="4"/>
+            <rect x="16" y="11" width="2" height="4"/>
+          </g>
+          <circle class="reindeer-nose-blink" cx="19" cy="9" r="1.6" fill="#ff1744"/>
+        </svg>
+        <h3 id="conflict-heading">Santa found an OLDER wish for this person!</h3>
+        <div class="versus">
+          <div class="wish-box old-wish">
+            <h4>OLD WISH</h4>
+            <p id="conflict-old"></p>
+            <small id="conflict-old-meta"></small>
+          </div>
+          <div class="vs">VS</div>
+          <div class="wish-box new-wish">
+            <h4>NEW WISH</h4>
+            <p id="conflict-new"></p>
+          </div>
+        </div>
+        <p id="conflict-question" class="conflict-question"></p>
+        <div class="modal-actions">
+          <button id="conflict-replace" class="btn win-btn" type="button">REPLACE OLD WISH</button>
+          <button id="conflict-both" class="btn win-btn" type="button">KEEP BOTH</button>
+        </div>
+        <p id="conflict-result" class="reply" aria-live="polite"></p>
+      </div>
+    </div>
   </div>
 </body>
 </html>

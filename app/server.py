@@ -132,6 +132,24 @@ class Handler(BaseHTTPRequestHandler):
                 self._log("ask", ok=result.get("ok"), matches=len(result.get("matches", [])))
                 self._send_json(200, result)
                 return
+            if path == "/api/resolve":
+                new_id = payload.get("new_id")
+                old_id = payload.get("old_id")
+                action = payload.get("action")
+                if not all(isinstance(value, str) for value in (new_id, old_id, action)):
+                    self._send_json(
+                        400,
+                        {"ok": False, "error": "new_id, old_id and action are required"},
+                    )
+                    return
+                try:
+                    result = self.memory.resolve(new_id, old_id, action)
+                except ValueError as exc:
+                    self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                self._log("resolve", ok=result.get("ok"), action=result.get("action"))
+                self._send_json(200, result)
+                return
             self._send_json(404, {"ok": False, "error": "not found"})
         except Exception as exc:  # pragma: no cover - defensive
             self._log("post_error", path=path, error=str(exc))

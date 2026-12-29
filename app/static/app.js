@@ -7,8 +7,21 @@
   const askForm = document.getElementById("ask-form");
   const askText = document.getElementById("ask-text");
   const askReply = document.getElementById("ask-reply");
+  const askEvidence = document.getElementById("ask-evidence");
   const bookList = document.getElementById("book-list");
   const bookNote = document.getElementById("book-note");
+
+  const modal = document.getElementById("conflict-modal");
+  const conflictOld = document.getElementById("conflict-old");
+  const conflictOldMeta = document.getElementById("conflict-old-meta");
+  const conflictNew = document.getElementById("conflict-new");
+  const conflictQuestion = document.getElementById("conflict-question");
+  const conflictResult = document.getElementById("conflict-result");
+  const replaceButton = document.getElementById("conflict-replace");
+  const bothButton = document.getElementById("conflict-both");
+  const closeButton = document.getElementById("conflict-close");
+
+  let pendingConflict = null;
 
   async function api(path, body) {
     const options = body === undefined
@@ -73,6 +86,113 @@
     }
   }
 
+  function renderEvidence(matches) {
+    askEvidence.textContent = "";
+    if (!matches.length) {
+      return;
+    }
+    const title = document.createElement("div");
+    title.className = "evidence-title";
+    title.textContent = "🔎 Retrieved through the Pinecone connector:";
+    askEvidence.appendChild(title);
+
+    for (const match of matches) {
+      const row = document.createElement("div");
+      row.className = "evidence-item";
+
+      const badge = document.createElement("span");
+      badge.className = `badge ${match.kind || "note"}`;
+      badge.textContent = match.kind || "note";
+      row.appendChild(badge);
+
+      const who = document.createElement("strong");
+      who.textContent = `${match.person || "someone"}: `;
+      row.appendChild(who);
+
+      const text = document.createElement("span");
+      text.textContent = match.text || "";
+      row.appendChild(text);
+
+      const meta = document.createElement("span");
+      meta.className = "meta";
+      const source = match.source === "pinecone" ? "Pinecone" : "Sprite disk fallback";
+      const score = typeof match._score === "number" ? ` · score ${match._score.toFixed(2)}` : "";
+      meta.textContent = `${match.created_at || ""} · source: ${source}${score}`;
+      row.appendChild(meta);
+
+      askEvidence.appendChild(row);
+    }
+  }
+
+  function closeConflict() {
+    modal.classList.add("hidden");
+    pendingConflict = null;
+  }
+
+  function openConflict(conflict, record) {
+    pendingConflict = { newId: record._id, oldId: conflict._id };
+    conflictOld.textContent = conflict.text || "";
+    const sourceLabel = conflict.source === "pinecone"
+      ? "Pinecone retrieval"
+      : "Sprite disk fallback";
+    conflictOldMeta.textContent = `${conflict.created_at || "unknown date"} · source: ${sourceLabel}`;
+    conflictNew.textContent = record.text || "";
+    conflictQuestion.textContent = `Is "${record.text}" an update to the old wish, or a second wish?`;
+    conflictResult.textContent = "";
+    replaceButton.disabled = false;
+    bothButton.disabled = false;
+    modal.classList.remove("hidden");
+  }
+
+  async function resolveConflict(action) {
+    if (!pendingConflict) {
+      return;
+    }
+    replaceButton.disabled = true;
+    bothButton.disabled = true;
+    try {
+      const data = await api("/api/resolve", {
+        new_id: pendingConflict.newId,
+        old_id: pendingConflict.oldId,
+        action,
+      });
+      showReply(tellReply, data.reply || "(no reply)", !data.ok);
+      if (data.ok) {
+        closeConflict();
+        await refreshBook();
+      } else {
+        conflictResult.textContent = data.reply || "The elves could not do that.";
+        replaceButton.disabled = false;
+        bothButton.disabled = false;
+      }
+    } catch (error) {
+      conflictResult.textContent = `ERROR: ${error.message}`;
+      replaceButton.disabled = false;
+      bothButton.disabled = false;
+    }
+  }
+
+  document.querySelectorAll(".sample").forEach((button) => {
+    button.addEventListener("click", () => {
+      tellText.value = button.dataset.text || "";
+      tellText.focus();
+    });
+  });
+
+  replaceButton.addEventListener("click", () => resolveConflict("replace"));
+  bothButton.addEventListener("click", () => resolveConflict("both"));
+  closeButton.addEventListener("click", closeConflict);
+  modal.addEventListener("click", (event) => {
+    if (event.target === modal) {
+      closeConflict();
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !modal.classList.contains("hidden")) {
+      closeConflict();
+    }
+  });
+
   tellForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const text = tellText.value.trim();
@@ -95,6 +215,9 @@
           tellText.value = "";
         }
         await refreshBook();
+        if (data.conflict) {
+          openConflict(data.conflict, data.record);
+        }
       }
     } catch (error) {
       showReply(tellReply, `ERROR: ${error.message}`, true);
@@ -113,9 +236,11 @@
     const button = askForm.querySelector("button");
     button.disabled = true;
     showReply(askReply, "Shaking the crystal snow globe...", false);
+    askEvidence.textContent = "";
     try {
       const data = await api("/api/ask", { question });
       showReply(askReply, data.reply || "(no reply)", !data.ok);
+      renderEvidence(data.matches || []);
     } catch (error) {
       showReply(askReply, `ERROR: ${error.message}`, true);
     } finally {

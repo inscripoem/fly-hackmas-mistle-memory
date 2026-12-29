@@ -209,32 +209,54 @@ class StateStore:
         self.path = Path(path)
         self._lock = threading.Lock()
 
-    def load(self) -> list[dict[str, Any]]:
+    def _read_state(self) -> dict[str, Any]:
         try:
             raw = self.path.read_text(encoding="utf-8")
         except FileNotFoundError:
-            return []
+            return {"records": [], "superseded": []}
         try:
             data = json.loads(raw)
         except json.JSONDecodeError as exc:
             raise StateStoreError(f"cannot parse {self.path}") from exc
-        if isinstance(data, dict):
-            data = data.get("records", [])
-        if not isinstance(data, list):
+        if isinstance(data, list):
+            records, superseded = data, []
+        elif isinstance(data, dict):
+            records = data.get("records", [])
+            superseded = data.get("superseded", [])
+        else:
             raise StateStoreError(f"unexpected state shape in {self.path}")
-        return data
+        if not isinstance(records, list) or not isinstance(superseded, list):
+            raise StateStoreError(f"unexpected state shape in {self.path}")
+        return {"records": records, "superseded": superseded}
+
+    def _write_state(self, state: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        tmp.write_text(
+            json.dumps(state, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        os.replace(tmp, self.path)
+
+    def load(self) -> list[dict[str, Any]]:
+        return self._read_state()["records"]
+
+    def load_state(self) -> dict[str, Any]:
+        return self._read_state()
 
     def add(self, record: dict[str, Any]) -> None:
         with self._lock:
-            records = self.load()
-            records.append(record)
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.path.with_name(self.path.name + ".tmp")
-            tmp.write_text(
-                json.dumps({"records": records}, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
-            os.replace(tmp, self.path)
+            state = self._read_state()
+            state["records"].append(record)
+            self._write_state(state)
+
+    def mark_superseded(self, record_id: str) -> list[str]:
+        with self._lock:
+            state = self._read_state()
+            if record_id not in state["superseded"]:
+                state["superseded"].append(record_id)
+            self._write_state(state)
+            return list(state["superseded"])
 
 
 class MistleMemory:
@@ -245,25 +267,17 @@ class MistleMemory:
         self.store = store
         self._tell_lock = threading.Lock()
 
-    def _recent_records(self) -> list[dict[str, Any]]:
+    def _recent_state(self) -> dict[str, Any]:
         try:
-            return self.store.load()
+            return self.store.load_state()
         except StateStoreError:
-            return []
+            return {"records": [], "superseded": []}
+
+    def _superseded_ids(self) -> set[str]:
+        return {str(item) for item in self._recent_state().get("superseded", [])}
 
     def _find_conflict(self, person: str, text: str) -> dict[str, Any] | None:
-        for record in reversed(self._recent_records()):
-            if (
-                str(record.get("person", "")).lower() == person.lower()
-                and record.get("kind") == "wish"
-                and record.get("text")
-                and record.get("text") != text
-            ):
-                return {
-                    "_id": record.get("_id"),
-                    "text": record.get("text"),
-                    "created_at": record.get("created_at"),
-                }
+        superseded = self._superseded_ids()
 
         try:
             matches = self.gateway.search_documents(
@@ -274,7 +288,8 @@ class MistleMemory:
 
         for match in matches:
             if (
-                str(match.get("person", "")).lower() == person.lower()
+                str(match.get("_id")) not in superseded
+                and str(match.get("person", "")).lower() == person.lower()
                 and match.get("kind") == "wish"
                 and match.get("text")
                 and match.get("text") != text
@@ -283,16 +298,36 @@ class MistleMemory:
                     "_id": match.get("_id"),
                     "text": match.get("text"),
                     "created_at": match.get("created_at"),
+                    "source": "pinecone",
+                }
+
+        for record in reversed(self._recent_state().get("records", [])):
+            if str(record.get("_id")) in superseded:
+                continue
+            if (
+                str(record.get("person", "")).lower() == person.lower()
+                and record.get("kind") == "wish"
+                and record.get("text")
+                and record.get("text") != text
+            ):
+                return {
+                    "_id": record.get("_id"),
+                    "text": record.get("text"),
+                    "created_at": record.get("created_at"),
+                    "source": "sprite-disk",
                 }
         return None
 
     def _local_candidates(
         self, question: str, person: str | None
     ) -> list[dict[str, Any]]:
-        records = self._recent_records()
+        state = self._recent_state()
+        superseded = {str(item) for item in state.get("superseded", [])}
         query_words = _words(question)
         scored: list[tuple[int, str, dict[str, Any]]] = []
-        for record in records:
+        for record in state.get("records", []):
+            if str(record.get("_id")) in superseded:
+                continue
             if person and str(record.get("person", "")).lower() != person.lower():
                 continue
             haystack = f"{record.get('person', '')} {record.get('text', '')}"
@@ -372,6 +407,43 @@ class MistleMemory:
             "conflict": conflict,
         }
 
+    def resolve(self, new_id: str, old_id: str, action: str) -> dict[str, Any]:
+        new_id = str(new_id).strip()
+        old_id = str(old_id).strip()
+        action = str(action).strip().lower()
+        if not new_id or not old_id:
+            raise ValueError("new_id and old_id are required")
+        if action not in ("replace", "both"):
+            raise ValueError("action must be replace or both")
+
+        if action == "replace":
+            try:
+                self.store.mark_superseded(old_id)
+            except (OSError, StateStoreError):
+                return {
+                    "ok": False,
+                    "degraded": True,
+                    "action": action,
+                    "reply": "The elves could not update the Sprite disk. Try again in a moment.",
+                }
+            return {
+                "ok": True,
+                "degraded": False,
+                "action": action,
+                "superseded_id": old_id,
+                "reply": (
+                    "Done! The old wish is crossed out, and only the new one remains "
+                    "in the Big Red Book. Ho ho ho!"
+                ),
+            }
+
+        return {
+            "ok": True,
+            "degraded": False,
+            "action": action,
+            "reply": "Very well! Both wishes stay in the Big Red Book. Extra cookies for the reindeer!",
+        }
+
     def ask(self, question: str) -> dict[str, Any]:
         question = " ".join(question.split())
         if not question:
@@ -386,17 +458,27 @@ class MistleMemory:
             matches = []
             gateway_ok = False
 
+        superseded = self._superseded_ids()
         person = extract_question_person(question)
-        if person:
-            matches = [
-                match
-                for match in matches
-                if str(match.get("person", "")).lower() == person.lower()
-            ]
+        tagged_matches: list[dict[str, Any]] = []
+        for match in matches:
+            if str(match.get("_id")) in superseded:
+                continue
+            if person and str(match.get("person", "")).lower() != person.lower():
+                continue
+            item = dict(match)
+            item["_source"] = "pinecone"
+            tagged_matches.append(item)
+
+        local = []
+        for record in self._local_candidates(question, person):
+            item = dict(record)
+            item["_source"] = "sprite-disk"
+            local.append(item)
 
         merged: list[dict[str, Any]] = []
         seen: set[str] = set()
-        for item in list(matches) + self._local_candidates(question, person):
+        for item in tagged_matches + local:
             key = str(item.get("_id") or item.get("text") or "")
             if not key or key in seen:
                 continue
@@ -411,6 +493,7 @@ class MistleMemory:
                 "text": match.get("text", ""),
                 "created_at": match.get("created_at", ""),
                 "_score": match.get("_score"),
+                "source": match.get("_source", "pinecone"),
             }
             for match in merged[:5]
         ]
@@ -446,4 +529,11 @@ class MistleMemory:
         }
 
     def list_entries(self) -> list[dict[str, Any]]:
-        return list(reversed(self._recent_records()[-MAX_MEMORIES:]))
+        state = self._recent_state()
+        superseded = {str(item) for item in state.get("superseded", [])}
+        records = [
+            record
+            for record in state.get("records", [])
+            if str(record.get("_id")) not in superseded
+        ]
+        return list(reversed(records[-MAX_MEMORIES:]))

@@ -1,12 +1,14 @@
 # Mistle-Memory
 
+> Santa naps. His sweater remembers.
+
 Santa's Naughty-or-Nice Memory Machine — 一个运行在 Fly.io Sprite 上的个人圣诞记忆 agent，为 Hack-mas 2026 构建。
 
 ## 它做什么
 
-- 你在土味 1990 年代圣诞主页写下愿望、告状或好事，例如 "Ellie wants a Lego set for Christmas."。
-- agent 判断类别（wish / naughty / nice）与人物，先检索同一人的历史愿望，识别矛盾并追问，再将记录写入 Pinecone。
-- 你提问时，agent 通过 Pinecone connector 检索 Big Red Book 并回答。
+- 你在土味 1990 年代圣诞主页写下愿望、告状或好事，例如 "Ellie wants a Lego set for Christmas."；页面提供 3 个一键示例按钮。
+- agent 判断类别（wish / naughty / nice）与人物，先通过 Pinecone 检索同一人的历史愿望，识别矛盾并弹出 Windows 95 风格 **HO HO HOLD IT!** 对话框：展示旧愿望（含日期与来源）与新愿望，提供 **REPLACE OLD WISH** / **KEEP BOTH**。选择“替换”后旧愿望被标记为 superseded，之后提问只返回新愿望。
+- 你提问时，agent 通过 Pinecone connector 检索 Big Red Book，回答下方展示检索证据（来源 Pinecone / Sprite disk、日期、分数）。
 - 页面与状态由 Sprite 上的 Python 服务提供；Sprite 空闲时自动休眠，HTTP 请求唤醒。
 
 ## 架构
@@ -17,8 +19,9 @@ Santa's Naughty-or-Nice Memory Machine — 一个运行在 Fly.io Sprite 上的�
   - `GET /healthz`
   - `POST /api/tell`：`{"text": "..."}`
   - `POST /api/ask`：`{"question": "..."}`
+  - `POST /api/resolve`：`{"new_id": "...", "old_id": "...", "action": "replace"|"both"}`
   - `GET /api/list`
-- `app/santa.py`：分类、人物提取、Pinecone gateway 客户端、本地状态存储。
+- `app/santa.py`：分类、人物提取、Pinecone gateway 客户端、本地状态存储（`records` + `superseded`）。
 - `app/static/`：土味圣诞界面（无外部资源）。
 - `tests/test_santa.py`：标准库 unittest，使用假 gateway。
 - `scripts/setup_index.py`：幂等创建 Pinecone 文档索引。
